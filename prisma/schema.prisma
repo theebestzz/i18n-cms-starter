@@ -1,0 +1,118 @@
+// Prisma Schema - Multi-language CMS System
+// Database: PostgreSQL (Railway)
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ============================================
+// DİL YÖNETİMİ - LANGUAGES
+// ============================================
+model Language {
+  id        String   @id @default(cuid())
+  code      String   @unique // tr, en, de, ar
+  name      String   // Türkçe, English, Deutsch
+  nativeName String  // Native dilde isim
+  flagEmoji String   @default("🌐") // 🇹🇷, 🇬🇧, 🇩🇪
+  isDefault Boolean  @default(false)
+  isActive  Boolean  @default(true)
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // İlişkiler
+  translations              Translation[]
+  dynamicContentTranslations DynamicContentTranslation[]
+
+  @@index([code])
+  @@index([isActive])
+}
+
+// ============================================
+// STATİK ÇEVİRİ ANAHTARLARI - TRANSLATION KEYS
+// ============================================
+model TranslationKey {
+  id          String   @id @default(cuid())
+  key         String   @unique // home.welcome, button.submit, nav.about
+  category    String   // ui, navigation, form, seo, error
+  description String?  // Açıklama (opsiyonel)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // İlişkiler
+  translations Translation[]
+
+  @@index([category])
+  @@index([key])
+}
+
+// ============================================
+// ÇEVİRİLER - TRANSLATIONS
+// ============================================
+model Translation {
+  id        String   @id @default(cuid())
+  value     String   @db.Text // Çeviri metni
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // İlişkiler
+  languageId String
+  language   Language @relation(fields: [languageId], references: [id], onDelete: Cascade)
+
+  keyId String
+  key   TranslationKey @relation(fields: [keyId], references: [id], onDelete: Cascade)
+
+  @@unique([languageId, keyId]) // Her dil için bir key sadece bir kez
+  @@index([languageId])
+  @@index([keyId])
+}
+
+// ============================================
+// DİNAMİK İÇERİKLER - DYNAMIC CONTENT
+// ============================================
+model DynamicContent {
+  id        String   @id @default(cuid())
+  slug      String   @unique // URL-friendly benzersiz kod
+  type      String   // blog, product, page, category
+  isActive  Boolean  @default(true)
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // İlişkiler
+  translations DynamicContentTranslation[]
+
+  @@index([type])
+  @@index([slug])
+  @@index([isActive])
+}
+
+// ============================================
+// DİNAMİK İÇERİK ÇEVİRİLERİ
+// ============================================
+model DynamicContentTranslation {
+  id          String   @id @default(cuid())
+  title       String
+  description String?  @db.Text
+  content     String?  @db.Text // HTML/Markdown içerik
+  metaTitle   String?  // SEO
+  metaDesc    String?  @db.Text // SEO
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // İlişkiler
+  contentId      String
+  dynamicContent DynamicContent @relation(fields: [contentId], references: [id], onDelete: Cascade)
+
+  languageId String
+  language   Language @relation(fields: [languageId], references: [id], onDelete: Cascade)
+
+  @@unique([contentId, languageId]) // Her içerik için her dilde bir çeviri
+  @@index([contentId])
+  @@index([languageId])
+}
